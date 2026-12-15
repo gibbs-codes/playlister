@@ -1,5 +1,6 @@
 // src/config/venues.js
 // Configuration-driven approach - easy to add new venues!
+// Five venues (James, 2026-12-15): The Vic Theatre was dropped on purpose and is not tracked.
 
 export const venues = [
   {
@@ -11,18 +12,6 @@ export const venues = [
       artistSelector: 'strong', // CSS selector for artist names
       linkSelector: 'a', // CSS selector for event links
       dateSelector: 'time[datetime]', // CSS selector for dates // LLM will handle parsing
-      fallbackTraditional: false
-    }
-  },
-  {
-    id: 'vic-theatre',
-    name: 'The Vic Theatre',
-    scrapeUrl: 'https://www.songkick.com/venues/2330824-vic/calendar',
-    scrapingConfig: {
-      type: 'songkick',
-      artistSelector: 'strong', // CSS selector for artist names
-      linkSelector: 'a', // CSS selector for event links
-      dateSelector: 'time[datetime]', // CSS selector for dates
       fallbackTraditional: false
     }
   },
