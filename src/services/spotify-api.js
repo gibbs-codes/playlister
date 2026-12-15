@@ -356,7 +356,16 @@ class SpotifyAPIService {
         console.log(`📋 Using existing playlist for ${venueName}`);
         return venue.playlistId;
       } catch (error) {
-        console.log(`⚠️ Existing playlist not found, creating new one for ${venueName}`);
+        // Only a 404 means the playlist is gone. Any other failure (429, 5xx, network, 403) is transient or unknown:
+        // creating a new playlist then would leave a duplicate and orphan the followed one (2026-12-12 incident).
+        const status = error.response?.status;
+        if (status === 404) {
+          console.log(`⚠️ Stored playlist ${venue.playlistId} for ${venueName} returned HTTP 404 (deleted); creating a new one`);
+        } else {
+          const why = status ?? error.code ?? error.message;
+          console.error(`❌ Could not verify stored playlist ${venue.playlistId} for ${venueName} (HTTP/err: ${why}); NOT creating a new playlist, skipping this venue`);
+          throw new Error(`playlist check failed (${why}); not creating a duplicate`);
+        }
       }
     }
 
