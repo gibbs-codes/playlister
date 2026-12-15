@@ -9,7 +9,7 @@ playlists from the lineups. Weekly `node-cron` run inside the container.
 ## Layout — `src/`
 - `index.js` — Express entry
 - `auth/spotify.js` — OAuth (redirect `localhost:{PORT}/callback`)
-- `scrapers/{base,llm-parser}.js`
+- `scrapers/base.js` (CSS parse only; a venue with fewer than 2 artists is logged and skipped, no LLM fallback since 2026-12-15), `services/run-record.js` (writes `data/last-run.json`: per-venue ok/skip/fail, read by the homelab music acceptance check)
 - `services/cache.js`, `config/`
 
 ## Run / deploy
@@ -21,7 +21,7 @@ in the repo**, it's on the box. Runtime `data/` cache is gitignored.
 Deploy: `hl deploy playlister`.
 
 ## Core (container) deployment
-Runs from homelab `hosts/core/daily` (service `playlister`; tailnet `https://core.tail664798.ts.net:8888`). Tracks FIVE venues (Sleeping Village, Beat Kitchen, Schubas, Metro, Chop Shop); The Vic was dropped on purpose (2026-12-15). `PLAYLISTER_SCHEDULER=off` disables the Sunday 02:00 job (default on): **only one instance may have it on** (it rewrites Spotify playlists). Spotify tokens live in `data/cache.json` (mounted); `SPOTIFY_REDIRECT_URI` must match a redirect URI registered in the Spotify dashboard, only needed to re-authorize. Core has no mDNS: use tailnet names for `OLLAMA_URL`.
+Runs from homelab `hosts/core/daily` (service `playlister`; tailnet `https://core.tail664798.ts.net:8888`). Tracks FIVE venues (Sleeping Village, Beat Kitchen, Schubas, Metro, Chop Shop); The Vic was dropped on purpose (2026-12-15). `PLAYLISTER_SCHEDULER=off` disables the Sunday 02:00 job (default on): **only one instance may have it on** (it rewrites Spotify playlists). Spotify tokens live in `data/cache.json` (mounted); `SPOTIFY_REDIRECT_URI` must match a redirect URI registered in the Spotify dashboard, only needed to re-authorize. Core has no mDNS. There is no Ollama or OpenAI dependency any more.
 
 ## Keeping this file current
 

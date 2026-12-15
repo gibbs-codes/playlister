@@ -4,6 +4,7 @@ import SpotifyAPIService from './spotify-api.js';
 import CacheService from './cache.js';
 import ArtistCleanupService from './cleanup.js';
 import { getVenueConfig } from '../config/venues.js';
+import { writeLastRun } from './run-record.js';
 
 class PlaylistBuilder {
   constructor() {
@@ -30,7 +31,7 @@ class PlaylistBuilder {
       
       if (scrapeResult.artists.length === 0) {
         console.log(`⚠️ No artists found for ${venueConfig.name}`);
-        return { success: false, message: 'No artists found' };
+        return { success: false, message: scrapeResult.skipped ? `Skipped: ${scrapeResult.skipped}` : scrapeResult.error ? `Scrape failed: ${scrapeResult.error}` : 'No artists found' };
       }
 
       console.log(`✅ Found ${scrapeResult.artists.length} artists: ${scrapeResult.artists.join(', ')}`);
@@ -136,16 +137,19 @@ class PlaylistBuilder {
     // Get all venue configs
     const { venues } = await import('../config/venues.js');
     const results = [];
+    const outcomes = [];
+    const delayMs = Number(process.env.PLAYLISTER_VENUE_DELAY_MS ?? 5000);
 
     for (const venue of venues) {
       console.log(`\n${'='.repeat(50)}`);
       const result = await this.updateVenuePlaylist(venue.id);
       results.push(result);
+      outcomes.push({ id: venue.id, name: venue.name, ok: !!result.success, reason: result.success ? '' : String(result.message || result.error || 'failed') });
       
       // Delay between venues to be respectful
-      if (venues.length > 1) {
+      if (venues.length > 1 && delayMs > 0) {
         console.log(`\n⏳ Waiting 5 seconds before next venue...`);
-        await new Promise(resolve => setTimeout(resolve, 5000));
+        await new Promise(resolve => setTimeout(resolve, delayMs));
       }
     }
 
@@ -156,6 +160,9 @@ class PlaylistBuilder {
     console.log(`🎉 Weekly update complete! (${duration}s)`);
     console.log(`✅ ${successful}/${results.length} venues updated successfully`);
     
+    // Record what this run did (ids, ok/skipped/failed and a short reason; no tokens) so the homelab acceptance check can see a skipped venue.
+    try { writeLastRun(outcomes, duration); } catch (e) { console.error('Could not write last-run.json:', e.message); }
+
     const summary = {
       totalVenues: results.length,
       successful: successful,

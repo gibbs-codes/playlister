@@ -1,11 +1,11 @@
 // src/scrapers/base.js
 import { chromium } from 'playwright';
 import * as cheerio from 'cheerio';
-import LLMParser from './llm-parser.js';
+
+export const MIN_ARTISTS = 2;
 
 class VenueScraper {
   constructor() {
-    this.llmParser = new LLMParser();
     this.userAgent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36';
   }
 
@@ -32,22 +32,14 @@ class VenueScraper {
       const html = await this.fetchHtml(venueConfig.scrapeUrl);
       console.log(`📄 Fetched ${html.length} characters from ${venueConfig.name}`);
 
-      let artists = [];
-      
-      // Determine parsing strategy based on venue config
-      if (venueConfig.scrapingConfig.type === 'generic') {
-        // Go straight to LLM for real venue websites
-        console.log('🤖 Using LLM parsing for real venue website...');
-        artists = await this.llmParser.extractArtists(html, venueConfig.name);
-      } else {
-        // Try traditional parsing first (for SongKick, etc.)
-        artists = this.parseTraditional(html, venueConfig.scrapingConfig);
-        
-        // If traditional parsing fails or finds few results, use LLM
-        if (artists.length < 2) {
-          console.log('🤖 Traditional parsing found few results, using LLM...');
-          artists = await this.llmParser.extractArtists(html, venueConfig.name);
-        }
+      // Normal (CSS) parse only. There is no LLM fallback (removed 2026-12-15): fewer than MIN_ARTISTS means the page changed or
+      // the calendar is nearly empty, and overwriting a playlist from that would be worse than leaving it, so the venue is skipped.
+      let artists = this.parseTraditional(html, venueConfig.scrapingConfig);
+      let skipped = null;
+      if (artists.length < MIN_ARTISTS) {
+        skipped = `only ${artists.length} artist(s) parsed, need ${MIN_ARTISTS}`;
+        console.log(`⚠️ ${venueConfig.name}: ${skipped}; skipping this venue, its playlist is left unchanged`);
+        artists = [];
       }
 
       console.log(`✅ Found ${artists.length} artists for ${venueConfig.name}`);
@@ -56,7 +48,8 @@ class VenueScraper {
         venueName: venueConfig.name,
         artists: artists,
         scrapedAt: new Date(),
-        method: artists.length >= 2 ? 'traditional' : 'llm'
+        method: 'traditional',
+        ...(skipped ? { skipped } : {})
       };
 
     } catch (error) {
